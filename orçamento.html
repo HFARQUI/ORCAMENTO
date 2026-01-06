@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Orçamento Profissional - 58m²</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        :root { --primary: #2c3e50; --secondary: #e67e22; --success: #27ae60; --light: #f4f7f6; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--light); margin: 0; padding: 20px; }
+        .container { max-width: 1100px; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); margin: auto; }
+        header { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid var(--secondary); margin-bottom: 20px; padding-bottom: 10px; }
+        h1 { color: var(--primary); margin: 0; }
+        .setup-obra { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; margin-bottom: 30px; background: #f9f9f9; padding: 20px; border-radius: 8px; }
+        .input-group { display: flex; flex-direction: column; }
+        label { font-weight: bold; margin-bottom: 5px; color: var(--primary); }
+        input { padding: 10px; border: 1px solid #ccc; border-radius: 5px; }
+        
+        .form-adicionar { display: grid; grid-template-columns: 3fr 1fr 1fr 1fr auto; gap: 10px; align-items: end; background: #eee; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th { background: var(--primary); color: white; padding: 12px; text-align: left; position: sticky; top: 0; }
+        td { padding: 10px; border-bottom: 1px solid #ddd; }
+        tr:hover { background: #f1f1f1; }
+        
+        .btn { padding: 10px 15px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; transition: 0.3s; }
+        .btn-add { background: var(--secondary); color: white; }
+        .btn-template { background: var(--primary); color: white; margin-bottom: 20px; }
+        .btn-pdf { background: var(--success); color: white; font-size: 1.1rem; width: 100%; margin-top: 20px; }
+        .btn-remove { background: #e74c3c; color: white; padding: 5px 10px; }
+        
+        .total-container { margin-top: 20px; padding: 20px; background: var(--primary); color: white; border-radius: 8px; text-align: right; }
+        .total-val { font-size: 2rem; color: var(--secondary); }
+        
+        input.edit-incell { width: 80px; border: none; background: transparent; border-bottom: 1px dashed #999; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Gestor de Orçamento</h1>
+        <button class="btn btn-template" onclick="carregarTemplate()">⚡ Carregar Itens Casa 58m²</button>
+    </header>
+
+    <div class="setup-obra">
+        <div class="input-group">
+            <label>Cliente / Obra</label>
+            <input type="text" id="cliente" placeholder="Ex: João Silva - Residência 58m²">
+        </div>
+        <div class="input-group">
+            <label>Data de Validade</label>
+            <input type="date" id="dataValidade">
+        </div>
+    </div>
+
+    <div class="form-adicionar">
+        <div class="input-group">
+            <label>Descrição do Item</label>
+            <input type="text" id="desc" placeholder="Ex: Tijolo Baiano">
+        </div>
+        <div class="input-group">
+            <label>Unid.</label>
+            <input type="text" id="unid" placeholder="m², un, kg">
+        </div>
+        <div class="input-group">
+            <label>Qtd.</label>
+            <input type="number" id="qtd" placeholder="0">
+        </div>
+        <div class="input-group">
+            <label>Preço Unit.</label>
+            <input type="number" id="preco" placeholder="0.00">
+        </div>
+        <button class="btn btn-add" onclick="addItem()">Adicionar</button>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Descrição</th>
+                <th width="80">Unid.</th>
+                <th width="80">Qtd.</th>
+                <th width="120">Unitário (R$)</th>
+                <th width="120">Subtotal</th>
+                <th width="50"></th>
+            </tr>
+        </thead>
+        <tbody id="corpoTabela">
+            <!-- Itens entram aqui -->
+        </tbody>
+    </table>
+
+    <div class="total-container">
+        <span>VALOR TOTAL DO ORÇAMENTO:</span><br>
+        <span class="total-val">R$ <span id="valorTotal">0,00</span></span>
+    </div>
+
+    <button class="btn btn-pdf" onclick="gerarPDF()">Gerar PDF para Cliente</button>
+</div>
+
+<script>
+    let itens = [];
+
+    // --- PARTE 2: O CHECKLIST COMPLETO DA OBRA ---
+    function carregarTemplate() {
+        const template = [
+            { desc: "LIMPEZA DO TERRENO E GABARITO", unid: "m2", qtd: 58, preco: 0 },
+            { desc: "INSTALAÇÕES PROVISÓRIAS (ÁGUA/LUZ)", unid: "un", qtd: 1, preco: 0 },
+            { desc: "ESCAVAÇÃO DE VALAS E BROCAS", unid: "m3", qtd: 1, preco: 0 },
+            { desc: "CONCRETO PARA FUNDAÇÃO (BALDRAME)", unid: "m3", qtd: 1, preco: 0 },
+            { desc: "IMPERMEABILIZAÇÃO BALDRAME (NEUTROL)", unid: "m2", qtd: 1, preco: 0 },
+            { desc: "ATERRO INTERNO E COMPACTAÇÃO", unid: "m3", qtd: 1, preco: 0 },
+            { desc: "ALVENARIA DE BLOCO (ESTRUTURAL/VEDAÇÃO)", unid: "m2", qtd: 150, preco: 0 },
+            { desc: "VERGAS E CONTRA-VERGAS", unid: "m", qtd: 1, preco: 0 },
+            { desc: "LAJE PRÉ-MOLDADA (H12 EPS)", unid: "m2", qtd: 60, preco: 0 },
+            { desc: "CONCRETAGEM DE LAJE (USINADO)", unid: "m3", qtd: 4, preco: 0 },
+            { desc: "TELHADO (ESTRUTURA E TELHA)", unid: "m2", qtd: 75, preco: 0 },
+            { desc: "REBOCO INTERNO E EXTERNO", unid: "m2", qtd: 320, preco: 0 },
+            { desc: "HIDRÁULICA (PONTOS DE ÁGUA E ESGOTO)", unid: "un", qtd: 8, preco: 0 },
+            { desc: "ELÉTRICA (PONTOS DE TOMADA E LUZ)", unid: "un", qtd: 25, preco: 0 },
+            { desc: "CONTRAPISO E NIVELAMENTO", unid: "m2", qtd: 58, preco: 0 },
+            { desc: "PISO PORCELANATO / CERÂMICO", unid: "m2", qtd: 58, preco: 0 },
+            { desc: "REVESTIMENTO BANHEIRO E COZINHA", unid: "m2", qtd: 45, preco: 0 },
+            { desc: "ESQUADRIAS (PORTAS E JANELAS)", unid: "un", qtd: 1, preco: 0 },
+            { desc: "PINTURA (MASSA CORRIDA E TINTA)", unid: "m2", qtd: 320, preco: 0 },
+            { desc: "LOUÇAS E METAIS (VASO, PIAS, TORNEIRAS)", unid: "kit", qtd: 1, preco: 0 },
+            { desc: "LIMPEZA FINAL E CAÇAMBA", unid: "un", qtd: 1, preco: 0 },
+            { desc: "MÃO DE OBRA GERAL (EMPREITADA)", unid: "m2", qtd: 58, preco: 0 }
+        ];
+        
+        if(confirm("Deseja carregar a lista completa de 58m²? Isso apagará os itens atuais.")) {
+            itens = template;
+            atualizarTabela();
+        }
+    }
+
+    function addItem() {
+        const desc = document.getElementById('desc').value;
+        const unid = document.getElementById('unid').value;
+        const qtd = parseFloat(document.getElementById('qtd').value) || 0;
+        const preco = parseFloat(document.getElementById('preco').value) || 0;
+
+        if(desc) {
+            itens.push({ desc, unid, qtd, preco });
+            atualizarTabela();
+            document.getElementById('desc').value = '';
+            document.getElementById('qtd').value = '';
+            document.getElementById('preco').value = '';
+        }
+    }
+
+    function atualizarTabela() {
+        const corpo = document.getElementById('corpoTabela');
+        corpo.innerHTML = '';
+        let totalGeral = 0;
+
+        itens.forEach((item, index) => {
+            const subtotal = item.qtd * item.preco;
+            totalGeral += subtotal;
+            corpo.innerHTML += `
+                <tr>
+                    <td>${item.desc}</td>
+                    <td>${item.unid}</td>
+                    <td><input type="number" class="edit-incell" value="${item.qtd}" onchange="editarItem(${index}, 'qtd', this.value)"></td>
+                    <td><input type="number" class="edit-incell" value="${item.preco}" onchange="editarItem(${index}, 'preco', this.value)"></td>
+                    <td>R$ ${subtotal.toFixed(2)}</td>
+                    <td><button class="btn btn-remove" onclick="removerItem(${index})">x</button></td>
+                </tr>
+            `;
+        });
+        document.getElementById('valorTotal').innerText = totalGeral.toLocaleString('pt-BR', {minimumFractionDigits: 2});
+    }
+
+    function editarItem(index, campo, valor) {
+        itens[index][campo] = parseFloat(valor) || 0;
+        atualizarTabela();
+    }
+
+    function removerItem(index) {
+        itens.splice(index, 1);
+        atualizarTabela();
+    }
+
+    async function gerarPDF() {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        
+        doc.setFontSize(18);
+        doc.text("ORÇAMENTO DE CONSTRUÇÃO CIVIL", 14, 20);
+        
+        doc.setFontSize(10);
+        doc.text(`CLIENTE: ${document.getElementById('cliente').value}`, 14, 30);
+        doc.text(`DATA: ${new Date().toLocaleDateString('pt-BR')}`, 14, 35);
+
+        const columns = ["Item", "Unid", "Qtd", "Unit. (R$)", "Total (R$)"];
+        const data = itens.map(i => [i.desc, i.unid, i.qtd, i.preco.toFixed(2), (i.qtd * i.preco).toFixed(2)]);
+
+        doc.autoTable({
+            startY: 45,
+            head: [columns],
+            body: data,
+            theme: 'grid',
+            headStyles: { fillColor: [44, 62, 80] }
+        });
+
+        doc.text(`TOTAL GERAL: R$ ${document.getElementById('valorTotal').innerText}`, 14, doc.lastAutoTable.finalY + 10);
+        doc.save("Orcamento_Obra_58m2.pdf");
+    }
+</script>
+
+</body>
+</html>
